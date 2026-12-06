@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CCレモン オンライン対戦</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg: #fefce8;
+    --card: #ffffff;
+    --sub-bg: #fef9c3;
+    --border: #fde047;
+    --border-gray: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --lemon: #facc15;
+    --lemon-deep: #ca8a04;
+    --blue: #0284c7;
+    --red: #dc2626;
+    --green: #16a34a;
+    --purple: #7e22ce;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .container {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100dvh;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border);
+  }
+  .logo {
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--lemon-deep);
+    letter-spacing: 0.5px;
+  }
+  .header-btns {
+    display: flex;
+    gap: 6px;
+  }
+  .btn-small {
+    background: var(--card);
+    border: 1px solid var(--border-gray);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .btn-small.rule-btn {
+    background: var(--sub-bg);
+    border-color: var(--lemon);
+    color: var(--lemon-deep);
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border-gray);
+    border-radius: 16px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 4px 12px rgba(202, 138, 4, 0.08);
+  }
+  .sec-label {
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--lemon-deep);
+    margin-bottom: 4px;
+  }
+  input[type="text"], input[type="tel"], select {
+    width: 100%;
+    background: #f8fafc;
+    border: 1.5px solid var(--border-gray);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 15px;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--lemon-deep);
+    background: #fff;
+  }
+  .seg-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .seg-btn {
+    padding: 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-gray);
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .seg-btn.active {
+    border-color: var(--lemon-deep);
+    background: var(--sub-bg);
+    color: var(--text);
+  }
+  .btn-main {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: 0.1s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+  .btn-main:active { transform: scale(0.98); }
+  .btn-lemon { background: var(--lemon); color: #1e293b; border: 1px solid #eab308; }
+  .btn-blue { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+  .btn-dark { background: #f1f5f9; color: var(--text); border: 1px solid var(--border-gray); }
+
+  /* Room & Players */
+  .room-code-box {
+    background: var(--sub-bg);
+    border: 2px dashed var(--lemon-deep);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+  }
+  .room-code-num {
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: var(--lemon-deep);
+  }
+  .player-list { display: flex; flex-direction: column; gap: 6px; }
+  .player-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+    border: 1px solid var(--border-gray);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+  /* Battle Arena */
+  .turn-banner {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--lemon-deep);
+    background: var(--sub-bg);
+    border: 1px solid var(--border);
+    padding: 8px;
+    border-radius: 10px;
+  }
+  .arena-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .fighter-card {
+    background: var(--card);
+    border: 2px solid var(--border-gray);
+    border-radius: 12px;
+    padding: 10px;
+    position: relative;
+    transition: 0.2s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+  .fighter-card.me { border-color: var(--blue); background: #f0f9ff; }
+  .fighter-card.dead { opacity: 0.45; filter: grayscale(1); background: #f1f5f9; }
+  .fighter-card.targetable {
+    border-color: var(--red);
+    box-shadow: 0 0 12px rgba(220, 38, 38, 0.35);
+    cursor: pointer;
+    background: #fef2f2;
+  }
+  .f-name { font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+  .f-role { font-size: 10px; font-weight: bold; color: var(--purple); margin-top: 2px; }
+  .f-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .ammo-dots { color: var(--lemon-deep); font-weight: bold; letter-spacing: 1px; }
+  .f-last-act {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: center;
+    padding: 4px;
+    border-radius: 6px;
+    background: rgba(0,0,0,0.04);
+    min-height: 26px;
+  }
+
+  /* Log */
+  .battle-log {
+    background: var(--card);
+    border: 1px solid var(--border-gray);
+    border-radius: 12px;
+    padding: 10px;
+    height: 115px;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* Command Buttons */
+  .cmd-area {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cmd-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .cmd-btn {
+    padding: 15px 6px;
+    border-radius: 12px;
+    border: 2px solid var(--border-gray);
+    background: var(--card);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+  }
+  .cmd-btn span.sub { font-size: 10px; font-weight: normal; color: var(--muted); }
+  .cmd-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  .cmd-btn.selected {
+    border-color: var(--lemon-deep);
+    background: var(--sub-bg);
+    transform: translateY(-2px);
+  }
+  .cmd-btn.pierce {
+    border-color: var(--red);
+    background: linear-gradient(135deg, #fef2f2, #fef9c3);
+    color: var(--red);
+  }
+
+  /* Rule Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-card {
+    background: var(--card);
+    border: 2px solid var(--lemon);
+    border-radius: 16px;
+    padding: 18px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 85dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+  }
+  .modal-title {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--lemon-deep);
+    border-bottom: 1px solid var(--border-gray);
+    padding-bottom: 6px;
+  }
+  .rule-block {
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  .rule-block strong { color: var(--lemon-deep); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo">🍋 CCレモン ONLINE</div>
+    <div class="header-btns">
+      <button class="btn-small rule-btn" onclick="toggleRules(true)">📖 ルール説明</button>
+      <button class="btn-small" onclick="location.reload()">トップへ</button>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: HOME -->
+  <div id="screen-home" class="panel">
+    <div>
+      <div class="sec-label">プレイヤー名</div>
+      <input type="text" id="input-name" placeholder="名前を入力（例: 山田 太郎）" maxlength="10">
+    </div>
+
+    <div>
+      <div class="sec-label">① ルールモード</div>
+      <div class="seg-group">
+        <button class="seg-btn active" id="mode-simple" onclick="setCfg('mode','simple')">1. シンプル（3種のみ）</button>
+        <button class="seg-btn" id="mode-role" onclick="setCfg('mode','role')">2. 役職あり</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-label">② 対戦形式</div>
+      <div class="seg-group">
+        <button class="seg-btn active" id="format-1v1" onclick="setCfg('format','1v1')">1v1 タイマン</button>
+        <button class="seg-btn" id="format-br" onclick="setCfg('format','br')">複数人バトロワ</button>
+      </div>
+    </div>
+
+    <hr style="border-color:var(--border-gray);">
+
+    <button class="btn-main btn-lemon" onclick="createOnlineRoom()">🌐 部屋を作る（友達と対戦）</button>
+
+    <div style="display:flex; gap:8px;">
+      <input type="tel" id="input-room-code" placeholder="4桁の合言葉" maxlength="4" style="text-align:center; font-weight:bold; letter-spacing:3px;">
+      <button class="btn-main btn-blue" style="width:140px;" onclick="joinOnlineRoom()">参加する</button>
+    </div>
+
+    <button class="btn-main btn-dark" onclick="startSoloBotGame()">🤖 1人でテスト（CPUと対戦）</button>
+    <div id="home-status" style="font-size:12px; color:var(--red); text-align:center; font-weight:bold;"></div>
+  </div>
+
+  <!-- SCREEN 2: LOBBY -->
+  <div id="screen-lobby" class="panel hidden">
+    <div class="room-code-box">
+      <div style="font-size:11px; color:var(--muted); font-weight:bold;">友達にこの4桁の合言葉を教えてください</div>
+      <div class="room-code-num" id="lobby-code">----</div>
+      <div id="lobby-rule-desc" style="font-size:12px; color:var(--blue); font-weight:bold; margin-top:4px;"></div>
+    </div>
+
+    <div id="role-select-box" class="hidden">
+      <div class="sec-label">あなたの役職を選択（基本HP 3）</div>
+      <select id="select-role" onchange="sendRoleChange()">
+        <option value="normal">ノーマル（HP 3 ／ 弾3で貫通）</option>
+        <option value="tank">タンク（HP 4 ／ 高耐久・弾3で貫通）</option>
+        <option value="sniper">スナイパー（HP 2 ／ 弾2で貫通CCレモン砲）</option>
+        <option value="charger">チャージャー（HP 3 ／ 初期弾1発スタート）</option>
+        <option value="reflector">リフレクター（HP 3 ／ 反射スキル持ち）</option>
+        <option value="trickster">トリックスター（HP 3 ／ 1回だけフェイント可）</option>
+      </select>
+      <div id="role-desc-text" style="font-size:11px; color:var(--muted); margin-top:4px;"></div>
+    </div>
+
+    <div>
+      <div class="sec-label">参加プレイヤー（最大6人）</div>
+      <div class="player-list" id="lobby-players"></div>
+    </div>
+
+    <button class="btn-main btn-lemon hidden" id="btn-start-match" onclick="hostStartMatch()">▶ このメンバーで対戦開始！</button>
+    <div id="lobby-wait-msg" style="text-align:center; font-size:13px; color:var(--muted);">ホストが開始するのを待っています...</div>
+  </div>
+
+  <!-- SCREEN 3: BATTLE -->
+  <div id="screen-battle" class="hidden" style="display:flex; flex-direction:column; gap:10px; flex:1;">
+    <div class="turn-banner" id="turn-banner">第 1 ターン：行動を選んでください</div>
+
+    <div class="arena-grid" id="arena-grid"></div>
+
+    <div class="battle-log" id="battle-log"></div>
+
+    <!-- Target selection banner for BR -->
+    <div id="target-prompt" class="hidden" style="background:#fef2f2; border:1.5px solid var(--red); border-radius:10px; padding:8px; text-align:center; font-size:13px; font-weight:bold; color:var(--red);">
+      🎯 上のプレイヤーをタップして撃つ相手を選んでください
+    </div>
+
+    <!-- Command Buttons -->
+    <div class="cmd-area" id="cmd-area">
+      <div class="cmd-grid">
+        <button class="cmd-btn" id="btn-charge" onclick="selectAction('charge')">
+          <span>⚡ チャージ</span>
+          <span class="sub">弾 +1 (無防備)</span>
+        </button>
+        <button class="cmd-btn" id="btn-shoot" onclick="selectAction('shoot')">
+          <span id="shoot-label">🔫 ショット</span>
+          <span class="sub" id="shoot-sub">弾1消費</span>
+        </button>
+        <button class="cmd-btn" id="btn-guard" onclick="selectAction('guard')">
+          <span>🛡 ガード</span>
+          <span class="sub">通常弾を防ぐ</span>
+        </button>
+      </div>
+
+      <!-- Extra Role Button -->
+      <button class="btn-main btn-dark hidden" id="btn-special" onclick="selectAction('special')" style="padding:10px; font-size:13px; border-color:var(--purple); color:var(--purple); background:#faf5ff;"></button>
+    </div>
+
+    <!-- Post-Game Rematch -->
+    <div id="gameover-area" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+      <button class="btn-main btn-lemon" id="btn-rematch" onclick="requestRematch()">🔄 同じメンバーでもう1戦！</button>
+    </div>
+  </div>
+</div>
+
+<!-- RULE MODAL -->
+<div id="rule-modal" class="modal-overlay hidden" onclick="if(event.target===this) toggleRules(false)">
+  <div class="modal-card">
+    <div class="modal-title">🍋 CCレモン 簡潔ルール説明</div>
+
+    <div class="rule-block">
+      <strong>【基本の3コマンド】</strong><br>
+      全員同時に行動を選び、一斉に結果が判定されます。<br>
+      ・<b>⚡ チャージ：</b>弾を1つ溜める（最大3発）。この間に撃たれるとダメージ！<br>
+      ・<b>🔫 ショット：</b>弾を1発使って攻撃。チャージ中の相手にヒット！<br>
+      ・<b>🛡 ガード：</b>通常ショットを完全に防ぐ（弾消費なし）。
+    </div>
+
+    <div class="rule-block">
+      <strong>【必殺：CCレモン砲（ガード貫通）】</strong><br>
+      弾が<b>3発</b>溜まった状態でショットを押すと、自動で<b>「⚡ CCレモン砲」</b>になり、<b>相手のガードを突き破ってダメージ</b>を与えます。
+    </div>
+
+    <div class="rule-block">
+      <strong>【ライフ（HP）と勝利条件】</strong><br>
+      ・基本ライフは <b>❤️×3</b> 固定（0になると脱落）。<br>
+      ・<b>バトロワ時：</b>ショット時に撃つ相手をタップで選択。お互いを撃ち合うと相殺します。
+    </div>
+
+    <div class="rule-block">
+      <strong>【役職ありモード（HP変動＆特殊能力）】</strong><br>
+      ・<b>ノーマル：</b>HP 3 ／ 標準<br>
+      ・<b>タンク：</b>HP 4 ／ 打たれ強い重装型<br>
+      ・<b>スナイパー：</b>HP 2 ／ 弾2発でガード貫通砲が撃てる<br>
+      ・<b>チャージャー：</b>HP 3 ／ 最初から弾1発所持<br>
+      ・<b>リフレクター：</b>HP 3 ／ 弾1で通常弾を跳ね返す反射技<br>
+      ・<b>トリックスター：</b>HP 3 ／ 試合に1回だけ弾0で撃つフリが可能
+    </div>
+
+    <button class="btn-main btn-lemon" onclick="toggleRules(false)">閉じる</button>
+  </div>
+</div>
+
+<script>
+const BASE_HP = 3;
+
+const ROLES = {
+  normal:    { name: 'ノーマル', hp: BASE_HP,     ammo: 0, pierceReq: 3, desc: 'HP 3。標準性能。弾3発でガード貫通のCCレモン砲。' },
+  tank:      { name: 'タンク', hp: BASE_HP + 1, ammo: 0, pierceReq: 3, desc: 'HP 4 (+1)。タフネス重視で1発多く耐えられる。' },
+  sniper:    { name: 'スナイパー', hp: BASE_HP - 1, ammo: 0, pierceReq: 2, desc: 'HP 2 (-1)。打たれ弱いが、弾2発でガード貫通砲が撃てる。' },
+  charger:   { name: 'チャージャー', hp: BASE_HP, ammo: 1, pierceReq: 3, desc: 'HP 3。最初から弾を1発持った状態でスタート。' },
+  reflector: { name: 'リフレクター', hp: BASE_HP, ammo: 0, pierceReq: 3, desc: 'HP 3。弾1消費で「反射」を使用可。通常弾を跳ね返す。' },
+  trickster: { name: 'トリックスター', hp: BASE_HP, ammo: 0, pierceReq: 3, desc: 'HP 3。1試合1回「フェイント（弾0で撃つフリ）」が使える。' }
+};
+
+let cfg = { mode: 'simple', format: '1v1' };
+let net = {
+  isBotMode: false,
+  isHost: false,
+  peer: null,
+  conns: {},
+  hostConn: null,
+  myId: 'p_' + Math.random().toString(36).slice(2, 7),
+  roomCode: ''
+};
+
+let game = {
+  phase: 'home',
+  mode: 'simple',
+  format: '1v1',
+  turn: 1,
+  players: [],
+  pendingActions: {},
+  mySelectedAction: null,
+  waitingTarget: false
+};
+
+function toggleRules(show) {
+  document.getElementById('rule-modal').classList.toggle('hidden', !show);
+}
+
+function setCfg(key, val) {
+  cfg[key] = val;
+  if (key === 'mode') {
+    document.getElementById('mode-simple').classList.toggle('active', val === 'simple');
+    document.getElementById('mode-role').classList.toggle('active', val === 'role');
+  } else {
+    document.getElementById('format-1v1').classList.toggle('active', val === '1v1');
+    document.getElementById('format-br').classList.toggle('active', val === 'br');
+  }
+}
+
+function getPlayerName() {
+  const v = document.getElementById('input-name').value.trim();
+  return v || ('山田 太郎' + Math.floor(1 + Math.random() * 9));
+}
+
+function showScreen(name) {
+  document.getElementById('screen-home').classList.add('hidden');
+  document.getElementById('screen-lobby').classList.add('hidden');
+  document.getElementById('screen-battle').classList.add('hidden');
+  document.getElementById('screen-' + name).classList.remove('hidden');
+}
+
+// --- SOLO BOT MODE ---
+function startSoloBotGame() {
+  net.isBotMode = true;
+  net.isHost = true;
+  game.mode = cfg.mode;
+  game.format = cfg.format;
+  const myName = getPlayerName();
+
+  game.players = [{
+    id: net.myId, name: myName, isBot: false, role: 'normal',
+    hp: BASE_HP, maxHp: BASE_HP, ammo: 0, alive: true, lastActionText: '', usedTrick: false
+  }];
+
+  const botCount = cfg.format === '1v1' ? 1 : 3;
+  const roleKeys = Object.keys(ROLES);
+  for (let i = 1; i <= botCount; i++) {
+    const rKey = cfg.mode === 'role' ? roleKeys[i % roleKeys.length] : 'normal';
+    const rSpec = ROLES[rKey];
+    game.players.push({
+      id: 'bot_' + i, name: 'CPU-' + i, isBot: true, role: rKey,
+      hp: rSpec.hp, maxHp: rSpec.hp, ammo: 0, alive: true, lastActionText: '', usedTrick: false
+    });
+  }
+
+  enterLobbyUI('BOT戦');
+}
+
+// --- ONLINE PEERJS MATCHMAKING ---
+function createOnlineRoom() {
+  net.isBotMode = false;
+  net.isHost = true;
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  net.roomCode = code;
+  document.getElementById('home-status').textContent = '通信部屋を作成中...';
+
+  net.peer = new Peer('cclemon-room-' + code);
+  net.peer.on('open', () => {
+    document.getElementById('home-status').textContent = '';
+    game.mode = cfg.mode;
+    game.format = cfg.format;
+    game.players = [{
+      id: net.myId, name: getPlayerName(), isBot: false, role: 'normal',
+      hp: BASE_HP, maxHp: BASE_HP, ammo: 0, alive: true, lastActionText: '', usedTrick: false
+    }];
+    enterLobbyUI(code);
+  });
+
+  net.peer.on('error', (err) => {
+    document.getElementById('home-status').textContent = '通信エラー: ' + err.type + '（再試行してください）';
+  });
+
+  net.peer.on('connection', (conn) => {
+    conn.on('data', (data) => handleHostReceive(conn, data));
+    conn.on('close', () => {
+      if (game.phase === 'lobby') {
+        game.players = game.players.filter(p => p.connId !== conn.peer);
+        broadcastState();
+      }
+    });
+  });
+}
+
+function joinOnlineRoom() {
+  const code = document.getElementById('input-room-code').value.trim();
+  if (code.length !== 4) {
+    document.getElementById('home-status').textContent = '4桁の合言葉を入力してください';
+    return;
+  }
+  net.isBotMode = false;
+  net.isHost = false;
+  net.roomCode = code;
+  document.getElementById('home-status').textContent = '部屋に接続中...';
+
+  net.peer = new Peer();
+  net.peer.on('open', () => {
+    const conn = net.peer.connect('cclemon-room-' + code);
+    net.hostConn = conn;
+    conn.on('open', () => {
+      document.getElementById('home-status').textContent = '';
+      conn.send({ type: 'join', id: net.myId, name: getPlayerName() });
+      showScreen('lobby');
+      document.getElementById('lobby-code').textContent = code;
+    });
+    conn.on('data', (data) => handleClientReceive(data));
+    conn.on('error', () => {
+      document.getElementById('home-status').textContent = '部屋が見つかりませんでした';
+    });
+  });
+}
+
+function handleHostReceive(conn, data) {
+  if (data.type === 'join') {
+    if (game.phase !== 'lobby' || game.players.length >= 6) return;
+    if (game.format === '1v1' && game.players.length >= 2) return;
+    net.conns[data.id] = conn;
+    game.players.push({
+      id: data.id, connId: conn.peer, name: data.name, isBot: false, role: 'normal',
+      hp: BASE_HP, maxHp: BASE_HP, ammo: 0, alive: true, lastActionText: '', usedTrick: false
+    });
+    broadcastState();
+  } else if (data.type === 'role') {
+    const p = game.players.find(x => x.id === data.id);
+    if (p) { p.role = data.role; broadcastState(); }
+  } else if (data.type === 'action') {
+    recordPlayerAction(data.id, data.action, data.targetId);
+  } else if (data.type === 'rematch') {
+    hostStartMatch();
+  }
+}
+
+function handleClientReceive(data) {
+  if (data.type === 'state') {
+    const prevPhase = game.phase;
+    game = data.game;
+    if (game.phase === 'lobby') {
+      showScreen('lobby');
+      renderLobby();
+    } else {
+      if (prevPhase !== 'battle') {
+        game.mySelectedAction = null;
+        game.waitingTarget = false;
+      }
+      showScreen('battle');
+      renderBattle(data.logs || []);
+    }
+  }
+}
+
+function broadcastState(logs = null) {
+  renderLobby();
+  if (game.phase !== 'lobby') {
+    renderBattle(logs || []);
+  }
+  if (!net.isBotMode && net.isHost) {
+    Object.values(net.conns).forEach(c => {
+      if (c.open) c.send({ type: 'state', game, logs });
+    });
+  }
+}
+
+// --- LOBBY LOGIC ---
+function enterLobbyUI(codeText) {
+  game.phase = 'lobby';
+  showScreen('lobby');
+  document.getElementById('lobby-code').textContent = codeText;
+  renderLobby();
+}
+
+function renderLobby() {
+  const modeStr = game.mode === 'simple' ? 'シンプル（3種のみ・HP3）' : '役職あり（HP変動）';
+  const fmtStr = game.format === '1v1' ? '1v1 タイマン' : '複数人バトロワ';
+  document.getElementById('lobby-rule-desc').textContent = `${modeStr} ／ ${fmtStr}`;
+
+  const roleBox = document.getElementById('role-select-box');
+  roleBox.classList.toggle('hidden', game.mode !== 'role');
+  const myRole = document.getElementById('select-role').value;
+  document.getElementById('role-desc-text').textContent = ROLES[myRole].desc;
+
+  const list = document.getElementById('lobby-players');
+  list.innerHTML = '';
+  game.players.forEach((p, idx) => {
+    const div = document.createElement('div');
+    div.className = 'player-row';
+    const roleTag = game.mode === 'role' ? ` [${ROLES[p.role].name} / HP${ROLES[p.role].hp}]` : ' [HP 3]';
+    div.innerHTML = `<span>${idx === 0 ? '👑 ' : ''}${p.name}${p.id === net.myId ? ' (あなた)' : ''}</span><span style="color:var(--purple); font-size:12px;">${roleTag}</span>`;
+    list.appendChild(div);
+  });
+
+  const canStart = net.isHost && game.players.length >= 2;
+  document.getElementById('btn-start-match').classList.toggle('hidden', !canStart);
+  document.getElementById('lobby-wait-msg').classList.toggle('hidden', canStart);
+}
+
+function sendRoleChange() {
+  const role = document.getElementById('select-role').value;
+  document.getElementById('role-desc-text').textContent = ROLES[role].desc;
+  if (net.isHost) {
+    const me = game.players.find(p => p.id === net.myId);
+    if (me) me.role = role;
+    broadcastState();
+  } else if (net.hostConn) {
+    net.hostConn.send({ type: 'role', id: net.myId, role });
+  }
+}
+
+// --- MATCH START & TURN RESOLUTION ---
+function hostStartMatch() {
+  if (!net.isHost) return;
+  game.phase = 'battle';
+  game.turn = 1;
+  game.pendingActions = {};
+  game.mySelectedAction = null;
+  game.waitingTarget = false;
+
+  game.players.forEach(p => {
+    const r = game.mode === 'role' ? ROLES[p.role] : ROLES.normal;
+    p.hp = r.hp;
+    p.maxHp = r.hp;
+    p.ammo = r.ammo;
+    p.alive = true;
+    p.lastActionText = '準備完了';
+    p.usedTrick = false;
+  });
+
+  document.getElementById('battle-log').innerHTML = '';
+  showScreen('battle');
+  broadcastState(['🍋 対戦開始！第1ターンの行動を選んでください。']);
+}
+
+function selectAction(action) {
+  const me = game.players.find(p => p.id === net.myId);
+  if (!me || !me.alive || game.phase !== 'battle') return;
+  if (game.pendingActions[net.myId] && net.isHost) return;
+  if (game.mySelectedAction && !game.waitingTarget) return;
+
+  const aliveEnemies = game.players.filter(p => p.alive && p.id !== net.myId);
+
+  if (action === 'shoot' || (action === 'special' && me.role === 'trickster')) {
+    if (aliveEnemies.length === 1) {
+      submitMyAction(action, aliveEnemies[0].id);
+    } else {
+      game.mySelectedAction = action;
+      game.waitingTarget = true;
+      document.getElementById('target-prompt').classList.remove('hidden');
+      renderBattle([]);
+    }
+  } else {
+    submitMyAction(action, null);
+  }
+}
+
+function pickTarget(targetId) {
+  if (!game.waitingTarget) return;
+  game.waitingTarget = false;
+  document.getElementById('target-prompt').classList.add('hidden');
+  submitMyAction(game.mySelectedAction, targetId);
+}
+
+function submitMyAction(action, targetId) {
+  game.mySelectedAction = action;
+  updateCommandButtons();
+
+  if (net.isHost) {
+    recordPlayerAction(net.myId, action, targetId);
+  } else if (net.hostConn) {
+    net.hostConn.send({ type: 'action', id: net.myId, action, targetId });
+    document.getElementById('turn-banner').textContent = '選択完了！他のプレイヤーを待っています...';
+  }
+}
+
+function recordPlayerAction(playerId, action, targetId) {
+  if (game.phase !== 'battle') return;
+  game.pendingActions[playerId] = { action, targetId };
+
+  game.players.forEach(p => {
+    if (p.isBot && p.alive && !game.pendingActions[p.id]) {
+      game.pendingActions[p.id] = decideBotAction(p);
+    }
+  });
+
+  const alivePlayers = game.players.filter(p => p.alive);
+  const allReady = alivePlayers.every(p => game.pendingActions[p.id]);
+
+  if (allReady) {
+    resolveTurn();
+  } else {
+    broadcastState();
+  }
+}
+
+function decideBotAction(bot) {
+  const enemies = game.players.filter(p => p.alive && p.id !== bot.id);
+  const target = enemies[Math.floor(Math.random() * enemies.length)];
+  const maxEnemyAmmo = Math.max(...enemies.map(e => e.ammo));
+  const pierceReq = game.mode === 'role' ? ROLES[bot.role].pierceReq : 3;
+
+  if (bot.ammo >= pierceReq) {
+    return { action: 'shoot', targetId: target.id };
+  }
+  if (bot.ammo === 0) {
+    if (maxEnemyAmmo > 0 && Math.random() < 0.45) return { action: 'guard', targetId: null };
+    return { action: 'charge', targetId: null };
+  }
+  const r = Math.random();
+  if (r < 0.4) return { action: 'shoot', targetId: target.id };
+  if (r < 0.72) return { action: 'charge', targetId: null };
+  return { action: 'guard', targetId: null };
+}
+
+function resolveTurn() {
+  const logs = [`--- 第 ${game.turn} ターン結果 ---`];
+  const actions = game.pendingActions;
+  const alivePlayers = game.players.filter(p => p.alive);
+
+  const moves = {};
+  alivePlayers.forEach(p => {
+    const act = actions[p.id];
+    const rSpec = game.mode === 'role' ? ROLES[p.role] : ROLES.normal;
+    let kind = act.action;
+    let isPierce = false;
+
+    if (kind === 'charge') {
+      p.ammo = Math.min(3, p.ammo + 1);
+      p.lastActionText = '⚡ チャージ (+1)';
+    } else if (kind === 'guard') {
+      p.lastActionText = '🛡 ガード';
+    } else if (kind === 'shoot') {
+      if (p.ammo >= rSpec.pierceReq) {
+        isPierce = true;
+        p.ammo -= rSpec.pierceReq;
+        p.lastActionText = '🔥 CCレモン砲(貫通)！';
+      } else {
+        p.ammo = Math.max(0, p.ammo - 1);
+        p.lastActionText = '🔫 ショット';
+      }
+    } else if (kind === 'special') {
+      if (p.role === 'reflector') {
+        p.ammo = Math.max(0, p.ammo - 1);
+        p.lastActionText = '🪞 反射カウンター';
+      } else if (p.role === 'trickster') {
+        p.usedTrick = true;
+        p.lastActionText = '🃏 フェイント撃ち';
+      }
+    }
+
+    const tPlayer = act.targetId ? game.players.find(x => x.id === act.targetId) : null;
+    const tLabel = (tPlayer && game.format === 'br') ? ` → ${tPlayer.name}` : '';
+    logs.push(`${p.name}: ${p.lastActionText}${tLabel}`);
+    moves[p.id] = { kind, isPierce, targetId: act.targetId };
+  });
+
+  const damageTaken = {};
+  alivePlayers.forEach(p => damageTaken[p.id] = 0);
+
+  alivePlayers.forEach(attacker => {
+    const m = moves[attacker.id];
+    if (m.kind !== 'shoot') return;
+    const target = game.players.find(p => p.id === m.targetId);
+    if (!target || !target.alive) return;
+    const tm = moves[target.id];
+
+    if (tm.kind === 'shoot' && tm.targetId === attacker.id) {
+      if (m.isPierce && !tm.isPierce) {
+        damageTaken[target.id] += 1;
+        logs.push(`💥 ${attacker.name}のCCレモン砲が${target.name}の通常弾を打ち抜いた！`);
+      } else if (m.isPierce === tm.isPierce) {
+        logs.push(`⚔️ ${attacker.name}と${target.name}の攻撃が相殺！`);
+      }
+      return;
+    }
+
+    if (tm.kind === 'guard') {
+      if (m.isPierce) {
+        damageTaken[target.id] += 1;
+        logs.push(`💥 ${attacker.name}のCCレモン砲が${target.name}のガードを貫通！`);
+      } else {
+        logs.push(`🛡 ${target.name}が${attacker.name}の弾をガード！`);
+      }
+      return;
+    }
+
+    if (tm.kind === 'special' && target.role === 'reflector') {
+      if (m.isPierce) {
+        damageTaken[target.id] += 1;
+        logs.push(`💥 CCレモン砲は反射不能！${target.name}に直撃！`);
+      } else {
+        damageTaken[attacker.id] += 1;
+        logs.push(`🪞 ${target.name}が${attacker.name}の弾を跳ね返した！`);
+      }
+      return;
+    }
+
+    damageTaken[target.id] += 1;
+    logs.push(`🎯 ${attacker.name}の攻撃が${target.name}にヒット！（残りHP ${Math.max(0, target.hp - damageTaken[target.id])}）`);
+  });
+
+  alivePlayers.forEach(p => {
+    if (damageTaken[p.id] > 0) {
+      p.hp = Math.max(0, p.hp - damageTaken[p.id]);
+      if (p.hp === 0) {
+        p.alive = false;
+        p.lastActionText = '💀 脱落';
+        logs.push(`💀 ${p.name} が脱落した！`);
+      }
+    }
+  });
+
+  const survivors = game.players.filter(p => p.alive);
+  game.pendingActions = {};
+  game.mySelectedAction = null;
+  game.waitingTarget = false;
+
+  if (survivors.length <= 1) {
+    game.phase = 'gameover';
+    const winnerMsg = survivors.length === 1
+      ? `🏆 勝者: ${survivors[0].name}！！`
+      : '🤝 引き分け（全員同時脱落）！';
+    logs.push(winnerMsg);
+  } else {
+    game.turn += 1;
+  }
+
+  broadcastState(logs);
+}
+
+function renderBattle(newLogs) {
+  const banner = document.getElementById('turn-banner');
+  if (game.phase === 'gameover') {
+    const survivors = game.players.filter(p => p.alive);
+    banner.textContent = survivors.length === 1 ? `🏆 優勝：${survivors[0].name}！` : '🤝 引き分け！';
+    banner.style.color = 'var(--green)';
+  } else {
+    const waitingCount = game.players.filter(p => p.alive && !game.pendingActions[p.id]).length;
+    if (game.mySelectedAction && !game.waitingTarget) {
+      banner.textContent = `選択済み（残り ${waitingCount} 人待ち...）`;
+    } else {
+      banner.textContent = `第 ${game.turn} ターン：行動を選択`;
+    }
+    banner.style.color = 'var(--lemon-deep)';
+  }
+
+  const grid = document.getElementById('arena-grid');
+  grid.innerHTML = '';
+  game.players.forEach(p => {
+    const isMe = p.id === net.myId;
+    const canTarget = game.waitingTarget && p.alive && !isMe;
+    const card = document.createElement('div');
+    card.className = `fighter-card ${isMe ? 'me' : ''} ${!p.alive ? 'dead' : ''} ${canTarget ? 'targetable' : ''}`;
+    if (canTarget) {
+      card.onclick = () => pickTarget(p.id);
+    }
+
+    const hearts = '❤️'.repeat(p.hp) + '🤍'.repeat(Math.max(0, p.maxHp - p.hp));
+    const bullets = p.ammo > 0 ? '🍋'.repeat(p.ammo) : 'なし';
+    const roleBadge = game.mode === 'role' ? `<div class="f-role">${ROLES[p.role].name}</div>` : '';
+
+    card.innerHTML = `
+      <div class="f-name">
+        <span>${p.name}${isMe ? ' (自分)' : ''}</span>
+        <span style="font-size:11px;">${hearts}</span>
+      </div>
+      ${roleBadge}
+      <div class="f-stats">
+        <span style="font-size:11px; color:var(--muted);">弾数:</span>
+        <span class="ammo-dots">${bullets}</span>
+      </div>
+      <div class="f-last-act">${p.lastActionText || '-'}</div>
+    `;
+    grid.appendChild(card);
+  });
+
+  if (newLogs && newLogs.length > 0) {
+    const logBox = document.getElementById('battle-log');
+    newLogs.forEach(line => {
+      const div = document.createElement('div');
+      div.textContent = line;
+      if (line.includes('💥') || line.includes('🏆')) {
+        div.style.color = 'var(--lemon-deep)';
+        div.style.fontWeight = 'bold';
+      }
+      if (line.includes('💀')) {
+        div.style.color = 'var(--red)';
+        div.style.fontWeight = 'bold';
+      }
+      logBox.appendChild(div);
+    });
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  updateCommandButtons();
+}
+
+function updateCommandButtons() {
+  const me = game.players.find(p => p.id === net.myId);
+  const isOver = game.phase === 'gameover';
+  document.getElementById('cmd-area').classList.toggle('hidden', isOver || !me || !me.alive);
+  document.getElementById('gameover-area').classList.toggle('hidden', !isOver);
+
+  if (!me || !me.alive || isOver) return;
+
+  const rSpec = game.mode === 'role' ? ROLES[me.role] : ROLES.normal;
+  const isPierceReady = me.ammo >= rSpec.pierceReq;
+  const locked = Boolean(game.mySelectedAction && !game.waitingTarget);
+
+  const btnCharge = document.getElementById('btn-charge');
+  const btnShoot = document.getElementById('btn-shoot');
+  const btnGuard = document.getElementById('btn-guard');
+  const btnSpec = document.getElementById('btn-special');
+
+  btnCharge.disabled = locked || me.ammo >= 3;
+  btnShoot.disabled = locked || me.ammo < 1;
+  btnGuard.disabled = locked;
+
+  btnCharge.classList.toggle('selected', game.mySelectedAction === 'charge');
+  btnShoot.classList.toggle('selected', game.mySelectedAction === 'shoot');
+  btnGuard.classList.toggle('selected', game.mySelectedAction === 'guard');
+  btnShoot.classList.toggle('pierce', isPierceReady);
+
+  if (isPierceReady) {
+    document.getElementById('shoot-label').textContent = '⚡ CCレモン砲';
+    document.getElementById('shoot-sub').textContent = `弾${rSpec.pierceReq}消費・ガード貫通`;
+  } else {
+    document.getElementById('shoot-label').textContent = '🔫 ショット';
+    document.getElementById('shoot-sub').textContent = '弾1消費';
+  }
+
+  if (game.mode === 'role' && me.role === 'reflector') {
+    btnSpec.classList.remove('hidden');
+    btnSpec.textContent = '🪞 反射カウンター（弾1消費・通常弾を跳ね返す）';
+    btnSpec.disabled = locked || me.ammo < 1;
+  } else if (game.mode === 'role' && me.role === 'trickster') {
+    btnSpec.classList.remove('hidden');
+    btnSpec.textContent = me.usedTrick ? '🃏 フェイント（使用済み）' : '🃏 フェイント撃ち（弾0消費・試合1回）';
+    btnSpec.disabled = locked || me.usedTrick;
+  } else {
+    btnSpec.classList.add('hidden');
+  }
+}
+
+function requestRematch() {
+  if (net.isHost) {
+    hostStartMatch();
+  } else if (net.hostConn) {
+    net.hostConn.send({ type: 'rematch' });
+  }
+}
+</script>
+</body>
+</html>
